@@ -1,0 +1,9 @@
+[package]
+name = "caprun-silicon"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+memmap2 = { workspace = true }
+serde = { workspace = true }
+rayon = { workspace = true }

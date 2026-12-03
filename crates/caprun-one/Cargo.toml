@@ -1,0 +1,19 @@
+[package]
+name = "caprun-one"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+caprun-core = { path = "../caprun-core" }
+caprun-silicon = { path = "../caprun-silicon" }
+caprun-glass = { path = "../caprun-glass" }
+caprun-pkg = { path = "../caprun-pkg" }
+caprun-hw = { path = "../caprun-hw" }
+caprun-fm = { path = "../caprun-fm" }
+axum = { workspace = true }
+axum-server = { workspace = true }
+tokio = { workspace = true }
+reqwest = { workspace = true }
+rustls = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

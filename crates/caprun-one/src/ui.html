@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Caprun OS — Cortex Chronovisor Security Suite</title>
+<style>
+  :root{
+    --bg:#060913;--panel:#0b101e;--panel2:#0e1528;--line:#1c2944;--line-hi:#2a3f66;
+    --txt:#d6e4ff;--muted:#6f85a8;--cyan:#38bdf8;--cyan-bg:#0284c7;
+    --amber:#f59e0b;--rose:#f43f5e;--emerald:#10b981;--violet:#a855f7;--blue:#3b82f6;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--txt);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px}
+  .shell{display:grid;grid-template-columns:310px 1fr;height:100vh;gap:6px;padding:6px;overflow:hidden}
+  @media (max-width:860px){.shell{grid-template-columns:1fr;height:auto;overflow:auto}.left{height:auto}}
+  .left{display:grid;grid-template-rows:1fr 1.15fr 200px;gap:6px;min-height:0}
+  .right{display:flex;flex-direction:column;gap:6px;min-height:0;overflow:hidden;position:relative}
+  .box{background:var(--panel);border:1px solid var(--line);border-radius:4px;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+  .box-hd{display:flex;justify-content:space-between;align-items:center;padding:5px 8px;background:#090e1b;border-bottom:1px solid var(--line);font-size:10.5px;letter-spacing:.4px;color:var(--cyan);font-weight:700}
+  .box-hd .sub{color:var(--muted);font-weight:500}
+  .box-bd{flex:1;overflow:auto;padding:7px 8px;min-height:0}
+
+  /* Two-row Color-Coded Tab Header */
+  .tab-bar{background:var(--panel);border:1px solid var(--line);border-radius:4px;padding:6px;display:flex;flex-direction:column;gap:5px}
+  .tab-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+  .tbtn{background:#0b1224;border:1px solid #243352;color:#8fa6cc;padding:4px 8px;border-radius:3px;font-family:inherit;font-size:10.5px;cursor:pointer;white-space:nowrap;transition:.12s}
+  .tbtn:hover{border-color:var(--cyan);color:#fff}
+  .tbtn.active{background:var(--cyan-bg);border-color:#7dd3fc;color:#fff;font-weight:700}
+  /* Distinct color accents matching Chronovisor suite */
+  .t-cyan{border-color:#0ea5e9;color:#7dd3fc}.t-emerald{border-color:#10b981;color:#6ee7b7}
+  .t-purple{border-color:#a855f7;color:#d8b4fe}.t-amber{border-color:#f59e0b;color:#fde68a}
+  .t-rose{border-color:#f43f5e;color:#fda4af}.t-blue{border-color:#3b82f6;color:#93c5fd}
+  .t-teal{border-color:#14b8a6;color:#5eead4}
+
+  .workspace{flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px;min-height:0;padding-bottom:44px}
+  .pane{display:none;flex-direction:column;gap:6px}.pane.active{display:flex}
+
+  /* Metric Cards & Tables */
+  .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  @media (max-width:720px){.metrics{grid-template-columns:repeat(2,1fr)}}
+  .mcard{background:#090e1c;border:1px solid var(--line);border-radius:3px;padding:8px 10px}
+  .mval{font-size:17px;font-weight:800;color:#7dd3fc}
+  .mlbl{font-size:10px;color:var(--muted);margin-top:2px}
+  .split2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  @media (max-width:860px){.split2{grid-template-columns:1fr}}
+
+  table{width:100%;border-collapse:collapse;font-size:11px}
+  th{text-align:left;color:var(--muted);font-weight:600;padding:5px 6px;border-bottom:1px solid var(--line)}
+  td{padding:5px 6px;border-bottom:1px solid rgba(28,41,68,.55);color:#cbd5e1}
+  tr:hover td{background:rgba(56,189,248,.06)}
+
+  .btn{background:#0284c7;border:1px solid #38bdf8;color:#fff;padding:4px 9px;border-radius:3px;font-family:inherit;font-size:10.5px;font-weight:700;cursor:pointer}
+  .btn-sm{background:#0f172a;border:1px solid #2b3c5e;color:#cbd5e1;padding:3px 7px;border-radius:3px;font-family:inherit;font-size:10px;cursor:pointer}
+  .btn-sm:hover{border-color:var(--cyan);color:#fff}
+  .btn-red{background:#991b1b;border:1px solid #f43f5e;color:#fff;padding:3px 7px;border-radius:3px;font-family:inherit;font-size:10px;font-weight:700;cursor:pointer}
+  input,textarea{background:#050914;border:1px solid var(--line-hi);color:#e2e8f0;padding:5px 8px;border-radius:3px;font-family:inherit;font-size:11.5px}
+  pre.out{background:#040812;border:1px solid var(--line);padding:8px;border-radius:3px;overflow:auto;color:#93c5fd;white-space:pre-wrap;max-height:240px;margin:6px 0 0}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 4px;border-bottom:1px solid rgba(28,41,68,.55);flex-wrap:wrap}
+  .badge{display:inline-block;padding:1px 6px;border-radius:2px;font-size:9.5px;font-weight:800;margin-right:5px}
+  .b-GREEN{background:rgba(16,185,129,.2);color:#6ee7b7}.b-YELLOW{background:rgba(245,158,11,.2);color:#fde68a}.b-RED{background:rgba(244,63,94,.25);color:#fda4af}
+
+  .vpn-pill{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:#0d1426;border:1px solid #2a3a5c;padding:4px 12px;border-radius:999px;font-size:10.5px;color:#94a3b8;box-shadow:0 4px 16px rgba(0,0,0,.55);z-index:10}
+  .cortex-ctrl{display:flex;gap:4px;align-items:center;padding:5px 6px;border-top:1px solid var(--line);background:#080d19;flex-wrap:wrap}
+  .pty-out{flex:1;overflow:auto;padding:6px 8px;color:#93c5fd;font-size:11px;white-space:pre-wrap;background:#040710}
+  .pty-in{display:flex;border-top:1px solid var(--line);background:#070c18}
+  .pty-in input{flex:1;border:none;background:transparent;padding:5px 8px;color:#6ee7b7;outline:none}
+</style>
+</head>
+<body>
+<div class="shell">
+  <!-- LEFT SIDEBAR: CORTEX 1 + CHRONOVISOR + LOCAL BASH PTY -->
+  <div class="left">
+    <!-- CORTEX 1: 262k STDP -->
+    <div class="box">
+      <div class="box-hd">
+        <span>CORTEX 1: 262k STDP</span>
+        <span class="sub" id="cortex1Stat">live • 0 MB</span>
+      </div>
+      <div class="box-bd" id="cortexFeed" style="font-size:10.5px;line-height:1.45"></div>
+      <div class="cortex-ctrl">
+        <label style="font-size:10px;color:#94a3b8"><input type="checkbox" id="cScroll" checked> Infinite Scroll</label>
+        <input id="cFilter" placeholder="Filter IP, port, domain..." style="flex:1;min-width:90px;padding:2px 5px;font-size:10px" oninput="renderCortex()">
+        <button class="btn-sm" id="cFreezeBtn" onclick="toggleFreeze()">Freeze</button>
+        <button class="btn-sm" onclick="document.getElementById('cortexFeed').scrollTop=0">Top</button>
+        <button class="btn-red" onclick="cortexLogs=[];renderCortex()">Clear</button>
+      </div>
+    </div>
+
+    <!-- CORTEX 2: CHRONOVISOR (WIRE LENS) -->
+    <div class="box">
+      <div class="box-hd">
+        <span>CORTEX 2: CHRONOVISOR (WIRE LENS)</span>
+        <span><span class="sub" id="chronoStat">Listening...</span> <button class="btn-sm" style="margin-left:4px" onclick="resetChrono()">Reset Layout</button></span>
+      </div>
+      <div class="box-bd" style="padding:0;position:relative;background:#040812">
+        <canvas id="chronoCanvas" style="width:100%;height:100%;display:block"></canvas>
+      </div>
+    </div>
+
+    <!-- LOCAL BASH PTY -->
+    <div class="box">
+      <div class="box-hd">
+        <span>LOCAL BASH PTY</span>
+        <span><button class="btn-sm" onclick="document.getElementById('ptyCmd').value=''">Ctrl+C</button> <button class="btn-sm" onclick="document.getElementById('ptyOut').textContent=''">Clear</button></span>
+      </div>
+      <div id="ptyOut" class="pty-out">Caprun OS Local PTY ready. Type a command (e.g. uname -a, ls, caprun-hw)...</div>
+      <div class="pty-in">
+        <span style="padding:5px 0 5px 8px;color:#38bdf8">$</span>
+        <input id="ptyCmd" placeholder="Enter shell command..." onkeydown="if(event.key==='Enter') runPty()">
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT WORKSPACE: COLOR-CODED TABS + ACTIVE MODULE -->
+  <div class="right">
+    <div class="tab-bar">
+      <div class="tab-row">
+        <button class="tbtn" data-t="soc">1. XDP + STDP + SOC</button>
+        <button class="tbtn" data-t="recon">2. Recon</button>
+        <button class="tbtn" data-t="keyspace">3. GPU Keyspace</button>
+        <button class="tbtn" data-t="forensics">4. Forensics</button>
+        <button class="tbtn" data-t="webtls">5. Web/TLS</button>
+        <button class="tbtn" data-t="canaries">6. Canaries</button>
+        <button class="tbtn" data-t="pkg">7. Caprun-Pkg</button>
+        <button class="tbtn" data-t="hw">8. Hardware+Drv</button>
+        <button class="tbtn" data-t="silicon">9. Silicon Lab</button>
+        <button class="tbtn active" data-t="spiderweb">10. Spiderweb + iptraf</button>
+      </div>
+      <div class="tab-row">
+        <button class="tbtn t-cyan" data-t="forge">11. AppForge</button>
+        <button class="tbtn t-emerald" data-t="fm">12. Ghost FM</button>
+        <button class="tbtn t-purple" data-t="glass">13. SandboxOS (Glass)</button>
+        <a class="tbtn t-teal" style="text-decoration:none" href="https://127.0.0.1:8448" target="_blank">HTTPS :8448</a>
+        <a class="tbtn" style="text-decoration:none" href="/ca.crt" download="caprun-ca.crt">CA.crt</a>
+        <button class="tbtn t-amber" data-t="vault">Vault</button>
+        <button class="tbtn t-rose" data-t="detect">Detect</button>
+        <button class="tbtn t-blue" data-t="rbac">RBAC</button>
+        <button class="tbtn t-purple" data-t="soar">SOAR</button>
+        <button class="tbtn t-teal" data-t="fleet">Fleet</button>
+      </div>
+    </div>
+
+    <div class="workspace">
+      <!-- 10. SPIDERWEB + IPTRAF (DEFAULT ACTIVE VIEW) -->
+      <div id="pane-spiderweb" class="pane active">
+        <div class="box">
+          <div class="box-hd">
+            <span>IPTRAF-NG RETHOUGHT (LIVE WIRE TELEMETRY)</span>
+            <div style="display:flex;gap:5px">
+              <button class="btn" id="wirePauseBtn" onclick="toggleWirePause()">Pause Live</button>
+              <button class="btn-sm" onclick="pollWire()">Refresh Now</button>
+            </div>
+          </div>
+          <div class="box-bd">
+            <div class="metrics">
+              <div class="mcard"><div class="mval" id="mPps">0.0</div><div class="mlbl">Packets / sec</div></div>
+              <div class="mcard"><div class="mval" id="mKbps">0.0 KB/s</div><div class="mlbl">Throughput</div></div>
+              <div class="mcard"><div class="mval" id="mTotal">0</div><div class="mlbl">Total Packets</div></div>
+              <div class="mcard"><div class="mval" id="mFlows">0</div><div class="mlbl">Active Flows</div></div>
+            </div>
+            <div class="split2" style="margin-top:8px">
+              <div class="box"><div class="box-hd"><span>PROTOCOL BREAKDOWN &amp; PACKET HISTOGRAM</span></div>
+                <div class="box-bd"><canvas id="histCanvas" height="110" style="width:100%"></canvas></div>
+              </div>
+              <div class="box"><div class="box-hd"><span>TOP TALKERS (ONE-CLICK XDP CONTAINMENT)</span></div>
+                <div class="box-bd" style="padding:0">
+                  <table><thead><tr><th>Remote IP</th><th>Pkts</th><th>Bytes</th><th>Shield</th></tr></thead>
+                  <tbody id="talkersBody"><tr><td colspan="4" style="color:var(--muted)">Listening for active sockets...</td></tr></tbody></table>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="box">
+          <div class="box-hd">
+            <span>SPIDERWEB: CAUGHT FLOWS &amp; RECONSTRUCTOR</span>
+            <button class="btn" onclick="pollWire()">Refresh Flows</button>
+          </div>
+          <div class="box-bd" style="padding:0">
+            <table>
+              <thead><tr><th>ID</th><th>Proto</th><th>Source -&gt; Dest</th><th>Bytes</th><th>Intel (SNI/DNS/JA4)</th><th>Action</th></tr></thead>
+              <tbody id="flowsBody"><tr><td colspan="6" style="color:var(--muted)">Select any caught flow to inspect or quarantine.</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- 1. XDP + STDP + SOC -->
+      <div id="pane-soc" class="pane"><div class="box"><div class="box-hd"><span>XDP + STDP + SOC COMMAND OVERVIEW</span></div><div class="box-bd"><pre id="socOut" class="out"></pre></div></div></div>
+
+      <!-- 2. RECON -->
+      <div id="pane-recon" class="pane"><div class="box"><div class="box-hd"><span>RECON — AIRLOCK DOMAIN &amp; RDAP INSPECTOR</span></div><div class="box-bd"><div style="display:flex;gap:6px"><input id="reconUrl" style="flex:1" placeholder="https://example.com"><button class="btn" onclick="browseUrl(document.getElementById('reconUrl').value)">Inspect in Gear 1</button></div></div></div></div>
+
+      <!-- 3. GPU KEYSPACE -->
+      <div id="pane-keyspace" class="pane"><div class="box"><div class="box-hd"><span>GPU / SIMD KEYSPACE &amp; SILICON BENCH</span><button class="btn" onclick="runBench()">Run I2_S 128/32 Bench</button></div><div class="box-bd"><pre id="keyspaceOut" class="out">Click Run to measure local AVX2/NEON ternary throughput.</pre></div></div></div>
+
+      <!-- 4. FORENSICS -->
+      <div id="pane-forensics" class="pane"><div class="box"><div class="box-hd"><span>FORENSICS — PRIVACY WALL &amp; CLICKFIX SCANNER</span></div><div class="box-bd"><textarea id="privIn" rows="4" style="width:100%" placeholder="Paste logs, scripts, or payloads to redact secrets and detect ClickFix lures..."></textarea><div style="margin-top:6px"><button class="btn" onclick="runScrub()">Scan &amp; Redact</button></div><pre id="privOut" class="out" style="display:none"></pre></div></div></div>
+
+      <!-- 5. WEB/TLS -->
+      <div id="pane-webtls" class="pane"><div class="box"><div class="box-hd"><span>WEB / TLS PKI &amp; GEAR 2 GRANTS</span></div><div class="box-bd"><div>HTTP Shell: <code>http://127.0.0.1:8100</code> • Rustls HTTPS: <code>:8448</code> • Local CA: <a href="/ca.crt" style="color:#38bdf8">/ca.crt</a></div><div id="grantsList" style="margin-top:8px"></div></div></div></div>
+
+      <!-- 6. CANARIES -->
+      <div id="pane-canaries" class="pane"><div class="box"><div class="box-hd"><span>MUZZLE QUARANTINE &amp; CANARY SINKHOLE</span></div><div class="box-bd" id="quarantineList">No quarantined domains yet.</div></div></div>
+
+      <!-- 7. CAPRUN-PKG -->
+      <div id="pane-pkg" class="pane"><div class="box"><div class="box-hd"><span>CAPRUN-PKG — HYBRID PACMAN / YAOURT / PORTAGE / APT</span><button class="btn-sm" onclick="loadSampleRecipe()">Load Sample</button></div><div class="box-bd"><div style="display:flex;gap:6px;margin-bottom:6px"><input id="pkgUse" style="flex:1" value="+avx2,+pcre2" placeholder="USE flags"><button class="btn" onclick="auditPkgRecipe()">Airlock Audit TOML</button></div><textarea id="pkgToml" rows="9" style="width:100%"></textarea><pre id="pkgOut" class="out" style="display:none"></pre></div></div></div>
+
+      <!-- 8. HARDWARE + DRIVERS -->
+      <div id="pane-hw" class="pane"><div class="box"><div class="box-hd"><span>CAPRUN-HW — PCI/USB HARDWARE &amp; DRIVER PROVISIONER</span><button class="btn" onclick="scanHardware()">Rescan Hardware</button></div><div class="box-bd"><div id="hwSummary" style="margin-bottom:6px;color:#7dd3fc"></div><div id="hwPlans" style="margin-bottom:8px"></div><div id="hwPciList"></div></div></div></div>
+
+      <!-- 9. SILICON LAB -->
+      <div id="pane-silicon" class="pane"><div class="box"><div class="box-hd"><span>SILICON LAB — BITNET b1.58 I2_S 128/32 ENGINE</span><div><button class="btn" onclick="runBench()">Benchmark</button> <button class="btn-sm" onclick="unmapNow()">munmap</button></div></div><div class="box-bd"><div id="silStatus" style="margin-bottom:6px;color:#6ee7b7"></div><textarea id="genPrompt" rows="3" style="width:100%" placeholder="Prompt local BitNet b1.58..."></textarea><div style="margin-top:6px"><button class="btn" onclick="runGenerate()">Generate Native Tokens</button></div><pre id="benchOut" class="out" style="display:none"></pre></div></div></div>
+
+      <!-- 11. APP FORGE -->
+      <div id="pane-forge" class="pane">
+        <div class="box">
+          <div class="box-hd"><span>11. CAPRUN APP FORGE — REALTIME PROMPT-TO-APP (CSP ZERO-EGRESS)</span></div>
+          <div class="box-bd">
+            <div style="display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap">
+              <input id="forgeName" style="width:260px" placeholder="App Name (e.g. Subnet Calc, Metronome)">
+              <button class="btn" onclick="forgeApp()">Forge &amp; Mount App</button>
+            </div>
+            <textarea id="forgePrompt" rows="3" style="width:100%" placeholder="Describe the offline utility to synthesize, Airlock-audit, and mount..."></textarea>
+            <pre id="forgeOut" class="out" style="display:none"></pre>
+          </div>
+        </div>
+        <div id="forgePreviewCard" class="box" style="display:none">
+          <div class="box-hd"><span id="forgePreviewTitle">FORGED APP SANDBOX</span><button class="btn-sm" onclick="launchForgedWindow(currentForgedSlug)">Pop Out E28 Window</button></div>
+          <iframe id="forgeFrame" sandbox="allow-scripts allow-forms allow-same-origin" style="width:100%;height:46vh;border:none;background:#040711"></iframe>
+        </div>
+        <div class="box"><div class="box-hd"><span>INSTALLED FORGED APPS</span></div><div class="box-bd" id="forgeAppsList">No apps forged yet.</div></div>
+      </div>
+
+      <!-- 12. GHOST FM (DUAL-PANE) -->
+      <div id="pane-fm" class="pane">
+        <div class="box">
+          <div class="box-hd">
+            <span>12. GHOST COMMANDER — DUAL-PANE FILE MANAGER (SHA-256 VERIFIED)</span>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">
+              <button class="btn-sm" onclick="fmInspect()">F3 Inspect</button>
+              <button class="btn" onclick="fmCopy()">F5 Copy</button>
+              <button class="btn-sm" onclick="fmMove()">F6 Move</button>
+              <button class="btn-sm" onclick="fmMkdir()">F7 Mkdir</button>
+              <button class="btn-red" onclick="fmDelete()">F8 Del</button>
+            </div>
+          </div>
+          <div class="box-bd">
+            <div class="split2">
+              <div id="fmBoxL" onclick="fmActive='L';fmHighlight()" style="border:1px solid #38bdf8;border-radius:3px;padding:6px">
+                <div style="display:flex;gap:4px;margin-bottom:5px"><input id="fmPathL" style="flex:1" value="~" onkeydown="if(event.key==='Enter') fmLoad('L',this.value)"><button class="btn-sm" onclick="fmUp('L')">..</button></div>
+                <div id="fmListL" style="max-height:300px;overflow:auto"></div>
+              </div>
+              <div id="fmBoxR" onclick="fmActive='R';fmHighlight()" style="border:1px solid #1c2944;border-radius:3px;padding:6px">
+                <div style="display:flex;gap:4px;margin-bottom:5px"><input id="fmPathR" style="flex:1" value="/storage/emulated/0" onkeydown="if(event.key==='Enter') fmLoad('R',this.value)"><button class="btn-sm" onclick="fmUp('R')">..</button></div>
+                <div id="fmListR" style="max-height:300px;overflow:auto"></div>
+              </div>
+            </div>
+            <pre id="fmOut" class="out" style="display:none"></pre>
+          </div>
+        </div>
+      </div>
+
+      <!-- 13. SANDBOX OS (GLASS BROWSER) -->
+      <div id="pane-glass" class="pane">
+        <div class="box">
+          <div class="box-hd"><span>13. SANDBOXOS — ZERO-JS GLASS BROWSER (GEAR 1 / GEAR 2)</span></div>
+          <div class="box-bd">
+            <div style="display:flex;gap:6px;margin-bottom:8px">
+              <input id="urlInput" style="flex:1" placeholder="https://news.ycombinator.com" onkeydown="if(event.key==='Enter') browseUrl()">
+              <button class="btn" onclick="browseUrl()">Open Gear 1</button>
+              <button class="btn-sm" onclick="activateGear2()">Unlock Gear 2</button>
+              <button class="btn-sm" onclick="sealCurrentPage()">Seal Vault</button>
+            </div>
+            <div id="pMeta" style="margin-bottom:6px;color:#7dd3fc"></div>
+            <div id="gear2Wrap" style="display:none;margin-bottom:8px">
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px;color:#fde68a"><span id="g2Label">GEAR 2</span><button class="btn-red" onclick="dropToGear1()">Drop to Gear 1</button></div>
+              <iframe id="g2Frame" style="width:100%;height:50vh;border:1px solid #f59e0b;background:#fff"></iframe>
+            </div>
+            <div id="readerCard" style="line-height:1.6;color:#e2e8f0"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- VAULT / DETECT / RBAC / SOAR / FLEET -->
+      <div id="pane-vault" class="pane"><div class="box"><div class="box-hd" style="color:#fde68a"><span>VAULT — SHA-256 HASH-CHAINED SQLITE WAL LEDGER</span></div><div class="box-bd" id="auditList"></div></div></div>
+      <div id="pane-detect" class="pane"><div class="box"><div class="box-hd" style="color:#fda4af"><span>DETECT — LIVE THREAT &amp; ANOMALY FEED</span></div><div class="box-bd" id="alertsList">No threats detected.</div></div></div>
+      <div id="pane-rbac" class="pane"><div class="box"><div class="box-hd" style="color:#93c5fd"><span>RBAC — ROLE-BASED CAPABILITY MATRIX</span></div><div class="box-bd"><div style="display:flex;gap:6px;margin-bottom:8px"><button class="btn-sm" onclick="setRole('admin')">Admin</button><button class="btn-sm" onclick="setRole('operator')">Operator</button><button class="btn-sm" onclick="setRole('auditor')">Auditor</button><button class="btn-sm" onclick="setRole('guest')">Guest</button></div><pre id="rbacOut" class="out"></pre></div></div></div>
+      <div id="pane-soar" class="pane"><div class="box"><div class="box-hd" style="color:#d8b4fe"><span>SOAR — AUTOMATED RESPONSE PLAYBOOKS</span></div><div class="box-bd"><div id="soarList"></div><pre id="soarOut" class="out" style="display:none"></pre></div></div></div>
+      <div id="pane-fleet" class="pane"><div class="box"><div class="box-hd" style="color:#5eead4"><span>FLEET — MULTI-NODE CAPRUN OS TELEMETRY</span></div><div class="box-bd" id="fleetList"></div></div></div>
+    </div>
+
+    <button class="vpn-pill" id="vpnPill" style="cursor:pointer" onclick="toggleOnionModal()">● ONION / VPN: OFF</button>
+    <div id="onionModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,18,.78);z-index:50;place-items:center;padding:14px">
+      <div class="box" style="max-width:520px;width:100%;border-color:#a855f7;box-shadow:0 0 36px rgba(168,85,247,.3)">
+        <div class="box-hd" style="color:#d8b4fe">
+          <span>CAPRUN RETHUNK ONION ROUTER / TOR CIRCUIT</span>
+          <button class="btn-sm" onclick="toggleOnionModal()">Close</button>
+        </div>
+        <div class="box-bd">
+          <div id="onionStatusTxt" style="margin-bottom:8px;color:#7dd3fc">Checking SOCKS5 :9050...</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px">
+            <button class="btn" style="background:#7e22ce;border-color:#a855f7" onclick="toggleOnion(true,'MULTI_HOP_ONION')">Engage Onion Router</button>
+            <button class="btn-sm" onclick="rotateOnion()">Rotate Circuit (NEWNYM)</button>
+            <button class="btn-red" onclick="toggleOnion(false,'DIRECT')">Disengage</button>
+          </div>
+          <div class="box" style="margin-bottom:8px">
+            <div class="box-hd"><span>ACTIVE CIRCUIT HOPS</span></div>
+            <div class="box-bd" id="onionHops" style="font-size:11px;color:#6ee7b7"></div>
+          </div>
+          <pre id="onionOut" class="out" style="display:none"></pre>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+let wirePaused=false, cortexFrozen=false, cortexLogs=[], ppsHist=[], currentPage=null, currentForgedSlug=null;
+let fmActive='L', fmState={L:{cwd:'~',parent:null,sel:null}, R:{cwd:'/tmp',parent:null,sel:null}};
+
+document.querySelectorAll('.tbtn[data-t]').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.tbtn[data-t]').forEach(x => x.classList.remove('active'));
+  document.querySelectorAll('.pane').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById('pane-' + b.dataset.t).classList.add('active');
+  if(b.dataset.t === 'hw') scanHardware();
+  if(b.dataset.t === 'forge') loadForgedApps();
+  refreshStatus();
+});
+
+function toggleFreeze(){ cortexFrozen = !cortexFrozen; document.getElementById('cFreezeBtn').textContent = cortexFrozen ? 'Resume' : 'Freeze'; }
+function toggleWirePause(){ wirePaused = !wirePaused; document.getElementById('wirePauseBtn').textContent = wirePaused ? 'Resume Live' : 'Pause Live'; }
+function resetChrono(){ ppsHist = []; drawChrono(); }
+
+function renderCortex(){
+  const q = (document.getElementById('cFilter').value||'').toLowerCase();
+  const el = document.getElementById('cortexFeed');
+  el.innerHTML = cortexLogs.filter(x => !q || x.toLowerCase().includes(q)).map(x => `<div>${x}</div>`).join('');
+  if(document.getElementById('cScroll').checked) el.scrollTop = el.scrollHeight;
+}
+
+// Chronovisor Wire Lens real-time canvas
+function drawChrono(){
+  const c = document.getElementById('chronoCanvas');
+  if(!c) return;
+  const w = c.width = c.clientWidth || 290;
+  const h = c.height = c.clientHeight || 220;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#040812'; ctx.fillRect(0,0,w,h);
+
+  // Subtle radar grid
+  ctx.strokeStyle = 'rgba(56,189,248,0.12)'; ctx.lineWidth = 1;
+  const cx = w/2, cy = h/2, maxR = Math.min(w,h)*0.42;
+  for(let r=maxR/3; r<=maxR; r+=maxR/3){ ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke(); }
+  ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(w,cy); ctx.moveTo(cx,0); ctx.lineTo(cx,h); ctx.stroke();
+
+  // Live waveform ring + sweep
+  const t = Date.now()/900;
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  for(let i=0; i<64; i++){
+    const a = (i/64)*Math.PI*2 + t*0.3;
+    const v = ppsHist[i % Math.max(1,ppsHist.length)] || 1;
+    const rad = maxR*0.48 + Math.min(maxR*0.48, Math.log1p(v)*11 + Math.sin(i*0.6 + t*2)*4);
+    const x = cx + Math.cos(a)*rad, y = cy + Math.sin(a)*rad;
+    if(i===0) ctx.moveTo(x,y); else ctx.lineTo(x,y);
+  }
+  ctx.closePath(); ctx.stroke();
+
+  // Histogram in Spiderweb tab
+  const hc = document.getElementById('histCanvas');
+  if(hc && hc.clientWidth){
+    const hw = hc.width = hc.clientWidth, hh = hc.height = 110;
+    const hx = hc.getContext('2d');
+    hx.fillStyle = '#050914'; hx.fillRect(0,0,hw,hh);
+    const bars = ppsHist.slice(-32);
+    const maxV = Math.max(10, ...bars);
+    const bw = hw / Math.max(1, bars.length);
+    bars.forEach((v, i) => {
+      const bh = (v / maxV) * (hh - 16);
+      hx.fillStyle = v > maxV*0.7 ? '#f43f5e' : '#0ea5e9';
+      hx.fillRect(i*bw + 1, hh - bh - 4, Math.max(2, bw - 3), bh);
+    });
+  }
+}
+setInterval(drawChrono, 120);
+
+async function pollWire(){
+  if(wirePaused) return;
+  try{
+    const d = await (await fetch('/api/wire/stats')).json();
+    if(!d.ok) return;
+    document.getElementById('mPps').textContent = d.pps.toFixed(1);
+    document.getElementById('mKbps').textContent = d.kbps.toFixed(1) + ' KB/s';
+    document.getElementById('mTotal').textContent = d.total_pkts.toLocaleString();
+    document.getElementById('mFlows').textContent = d.active_flows;
+    document.getElementById('chronoStat').textContent = `${d.pps.toFixed(1)} pps • ${d.active_flows} flows`;
+    const vp = document.getElementById('vpnPill');
+    vp.textContent = d.vpn_active ? '● VPN: ACTIVE' : '● VPN: OFF';
+    vp.style.color = d.vpn_active ? '#6ee7b7' : '#94a3b8';
+
+    ppsHist.push(d.pps); if(ppsHist.length > 64) ppsHist.shift();
+
+    document.getElementById('talkersBody').innerHTML = (d.top_talkers||[]).slice(0,6).map(t =>
+      `<tr><td>${esc(t.ip)}</td><td>${t.pkts}</td><td>${t.bytes}</td><td><button class="btn-red" onclick="quarantineIp('${esc(t.ip)}')">XDP Drop</button></td></tr>`
+    ).join('') || '<tr><td colspan="4" style="color:var(--muted)">No external sockets active.</td></tr>';
+
+    document.getElementById('flowsBody').innerHTML = (d.flows||[]).slice(0,16).map(f =>
+      `<tr><td>${esc(f.id)}</td><td><span class="badge b-GREEN">${esc(f.proto)}</span></td><td>${esc(f.src)} -&gt; ${esc(f.dst)}</td><td>${f.bytes}</td><td>${esc(f.intel)}</td><td><button class="btn-sm" onclick="quarantineIp('${esc(f.remote_ip)}')">Contain</button></td></tr>`
+    ).join('') || '<tr><td colspan="6" style="color:var(--muted)">No active TCP flows captured.</td></tr>';
+  }catch(e){}
+}
+
+async function quarantineIp(ip){
+  await fetch('/api/soar/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({playbook_id:'pb-quarantine-clickfix',target:ip})});
+  refreshStatus();
+}
+
+async function runPty(){
+  const inp = document.getElementById('ptyCmd');
+  const cmd = inp.value.trim(); if(!cmd) return;
+  inp.value = '';
+  const out = document.getElementById('ptyOut');
+  out.textContent += `\n$ ${cmd}\n`;
+  const d = await (await fetch('/api/term/exec',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cmd})})).json();
+  out.textContent += (d.output || '') + (d.output && !d.output.endsWith('\n') ? '\n' : '');
+  out.scrollTop = out.scrollHeight;
+}
+
+// Glass Browser
+async function browseUrl(overrideUrl){
+  const url = (overrideUrl || document.getElementById('urlInput').value || '').trim();
+  if(!url) return;
+  document.querySelector('.tbtn[data-t="glass"]').click();
+  document.getElementById('urlInput').value = url;
+  document.getElementById('pMeta').textContent = 'Fetching in Zero-JS Gear 1...';
+  const d = await (await fetch('/api/glass/browse',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url})})).json();
+  if(!d.ok){ document.getElementById('pMeta').innerHTML = `<span style="color:#fda4af">${esc(d.error)}</span>`; return; }
+  currentPage = d.page;
+  document.getElementById('pMeta').innerHTML = `<span class="badge b-${d.page.verdict}">${d.page.verdict}</span><b>${esc(d.page.title)}</b> (${d.page.scripts_stripped} scripts, ${d.page.pixels_stripped} pixels stripped)`;
+  const rc = document.getElementById('readerCard');
+  rc.innerHTML = d.page.safe_html;
+  rc.querySelectorAll('a.glass-link').forEach(a => a.onclick = e => { e.preventDefault(); browseUrl(a.getAttribute('data-glass-url')); });
+  refreshStatus();
+}
+async function activateGear2(){
+  if(!currentPage) return;
+  const d = await (await fetch('/api/glass/gear2/grant',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({origin:currentPage.domain})})).json();
+  if(!d.ok) return alert(d.error);
+  document.getElementById('gear2Wrap').style.display='block';
+  document.getElementById('g2Label').textContent = `GEAR 2 [${currentPage.domain}]`;
+  const f=document.getElementById('g2Frame'); f.setAttribute('sandbox',d.sandbox); f.src=currentPage.final_url;
+}
+function dropToGear1(){ document.getElementById('g2Frame').src='about:blank'; document.getElementById('gear2Wrap').style.display='none'; }
+async function sealCurrentPage(){
+  if(!currentPage) return;
+  const d = await (await fetch('/api/glass/seal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({url:currentPage.final_url,title:currentPage.title,raw_sha256:currentPage.raw_sha256})})).json();
+  alert('Sealed to Vault: ' + d.chain_hash); refreshStatus();
+}
+
+// App Forge
+async function loadForgedApps(){
+  const d = await (await fetch('/api/forge/list')).json();
+  if(!d.ok) return;
+  document.getElementById('forgeAppsList').innerHTML = (d.apps||[]).map(a =>
+    `<div class="row"><div><b style="color:#6ee7b7">${esc(a.slug)}</b> <code>${esc(a.sha256.slice(0,12))}</code></div>
+     <div><button class="btn-sm" onclick="openForgedPreview('${esc(a.slug)}')">Open</button> <button class="btn-sm" onclick="launchForgedWindow('${esc(a.slug)}')">E28 Window</button></div></div>`
+  ).join('') || 'No apps forged yet.';
+}
+function openForgedPreview(slug){
+  currentForgedSlug = slug;
+  document.getElementById('forgePreviewCard').style.display='block';
+  document.getElementById('forgePreviewTitle').textContent='SANDBOX: /apps/'+slug;
+  document.getElementById('forgeFrame').src='/apps/'+slug+'?t='+Date.now();
+}
+async function forgeApp(){
+  const name=(document.getElementById('forgeName').value||'Quick Tool').trim();
+  const prompt=(document.getElementById('forgePrompt').value||'').trim();
+  if(!prompt) return alert('Enter a prompt.');
+  const out=document.getElementById('forgeOut'); out.style.display='block'; out.textContent='Forging...';
+  const d = await (await fetch('/api/forge/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,prompt})})).json();
+  out.textContent=JSON.stringify(d,null,2);
+  if(d.ok){ openForgedPreview(d.slug); loadForgedApps(); refreshStatus(); }
+}
+async function launchForgedWindow(slug){
+  if(!slug) return;
+  const d = await (await fetch('/api/forge/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({slug})})).json();
+  if(!d.ok) alert(d.error);
+}
+
+// Ghost FM
+function fmHighlight(){
+  document.getElementById('fmBoxL').style.borderColor = fmActive==='L' ? '#38bdf8' : '#1c2944';
+  document.getElementById('fmBoxR').style.borderColor = fmActive==='R' ? '#38bdf8' : '#1c2944';
+}
+async function fmLoad(side, path){
+  const d = await (await fetch('/api/fm/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})})).json();
+  if(!d.ok){ if(side==='R' && path==='/storage/emulated/0') return fmLoad('R','/tmp'); return; }
+  const l = d.listing;
+  fmState[side]={cwd:l.cwd,parent:l.parent,sel:null};
+  document.getElementById('fmPath'+side).value=l.cwd;
+  document.getElementById('fmList'+side).innerHTML = l.entries.map(e =>
+    `<div class="row" style="cursor:pointer" data-p="${esc(e.path)}" onclick="fmSelect('${side}',this)" ondblclick="if(${e.is_dir}) fmLoad('${side}','${esc(e.path)}'); else fmInspect();">
+      <span>${e.is_dir?'📁':'📄'} ${esc(e.name)}</span><span style="color:#6f85a8">${esc(e.perms)} ${e.is_dir?'DIR':e.size+'B'}</span></div>`
+  ).join('') || '<div style="color:#6f85a8">(empty)</div>';
+}
+function fmSelect(side, row){
+  fmActive=side; fmHighlight();
+  document.querySelectorAll('#fmList'+side+' .row').forEach(r => r.style.background='');
+  row.style.background='rgba(56,189,248,.18)'; fmState[side].sel=row.getAttribute('data-p');
+}
+function fmUp(side){ if(fmState[side].parent) fmLoad(side, fmState[side].parent); }
+function fmOther(){ return fmActive==='L'?'R':'L'; }
+async function fmCopy(){ const src=fmState[fmActive].sel; if(!src) return; const d=await(await fetch('/api/fm/copy',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({src,dst_dir:fmState[fmOther()].cwd})})).json(); document.getElementById('fmOut').style.display='block'; document.getElementById('fmOut').textContent=JSON.stringify(d,null,2); fmLoad(fmOther(),fmState[fmOther()].cwd); }
+async function fmMove(){ const src=fmState[fmActive].sel; if(!src) return; await fetch('/api/fm/move',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({src,dst_dir:fmState[fmOther()].cwd})}); fmLoad('L',fmState.L.cwd); fmLoad('R',fmState.R.cwd); }
+async function fmMkdir(){ const name=prompt('Folder name:'); if(!name) return; await fetch('/api/fm/mkdir',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({parent:fmState[fmActive].cwd,name})}); fmLoad(fmActive,fmState[fmActive].cwd); }
+async function fmDelete(){ const path=fmState[fmActive].sel; if(!path||!confirm('Delete '+path+'?')) return; await fetch('/api/fm/delete',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})}); fmLoad(fmActive,fmState[fmActive].cwd); }
+async function fmInspect(){ const path=fmState[fmActive].sel; if(!path) return; const d=await(await fetch('/api/fm/inspect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path})})).json(); const o=document.getElementById('fmOut'); o.style.display='block'; o.textContent=d.ok?`SHA-256: ${d.file.sha256}\n---\n${d.file.preview}`:d.error; }
+
+// Hardware, Pkg, Silicon, Privacy, RBAC, SOAR
+async function scanHardware(){
+  const d = await (await fetch('/api/hw/scan')).json(); if(!d.ok) return;
+  const h = d.hardware;
+  document.getElementById('hwSummary').textContent = `${h.machine_model} • ${h.cpu_model} • Kernel ${h.kernel_release} • PCI: ${h.pci_total} (${h.pci_unbound} unbound)`;
+  document.getElementById('hwPlans').innerHTML = (h.driver_plans||[]).map(p => `<div class="row"><span><span class="badge b-GREEN">${esc(p.category)}</span>${esc(p.hardware)}</span><code>${esc(p.packages.join(' '))}</code></div>`).join('');
+  document.getElementById('hwPciList').innerHTML = (h.pci_devices||[]).map(x => `<div class="row"><span><span class="badge ${x.driver?'b-GREEN':'b-YELLOW'}">${esc(x.driver||'UNBOUND')}</span>${esc(x.vendor_name)} ${esc(x.class_name)}</span><code>${esc(x.slot)}</code></div>`).join('');
+}
+async function loadSampleRecipe(){ const d=await(await fetch('/api/pkg/sample')).json(); document.getElementById('pkgToml').value=d.toml; }
+async function auditPkgRecipe(){ const flags=(document.getElementById('pkgUse').value||'').split(',').map(s=>s.trim()).filter(Boolean); const d=await(await fetch('/api/pkg/audit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({toml_src:document.getElementById('pkgToml').value,use_flags:flags})})).json(); const o=document.getElementById('pkgOut'); o.style.display='block'; o.textContent=JSON.stringify(d,null,2); refreshStatus(); }
+async function runScrub(){ const d=await(await fetch('/api/privacy/scrub',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:document.getElementById('privIn').value})})).json(); const o=document.getElementById('privOut'); o.style.display='block'; o.textContent=JSON.stringify(d,null,2); }
+async function runBench(){ const d=await(await fetch('/api/silicon/bench',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})).json(); document.getElementById('benchOut').style.display='block'; document.getElementById('benchOut').textContent=JSON.stringify(d,null,2); document.getElementById('keyspaceOut').textContent=JSON.stringify(d,null,2); }
+async function runGenerate(){ const o=document.getElementById('benchOut'); o.style.display='block'; o.textContent='Generating...'; const d=await(await fetch('/api/silicon/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt:document.getElementById('genPrompt').value||'Bare-metal OS:',max_tokens:48})})).json(); o.textContent=JSON.stringify(d,null,2); }
+async function unmapNow(){ await fetch('/api/silicon/unmap',{method:'POST'}); refreshStatus(); }
+async function setRole(role){ await fetch('/api/rbac/role',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({role})}); refreshStatus(); }
+async function runPlaybook(id){ const d=await(await fetch('/api/soar/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({playbook_id:id,target:currentPage?.domain})})).json(); const o=document.getElementById('soarOut'); o.style.display='block'; o.textContent=JSON.stringify(d,null,2); refreshStatus(); }
+
+async function refreshStatus(){
+  try{
+    const d = await (await fetch('/api/status')).json();
+    document.getElementById('cortex1Stat').textContent = `${d.rbac.active_role} • ${d.silicon.rss_mb} MB`;
+    document.getElementById('silStatus').textContent = `${d.silicon.mapped?'MAPPED':'UNMAPPED'} • ${d.silicon.simd_backend} • ${d.silicon.rss_mb} MB`;
+    document.getElementById('rbacOut').textContent = JSON.stringify(d.rbac, null, 2);
+    document.getElementById('socOut').textContent = JSON.stringify({ role: d.rbac.active_role, rss_mb: d.silicon.rss_mb, backend: d.silicon.simd_backend, alerts: d.alerts.length, quarantined: d.quarantined.length, fleet: d.fleet.length }, null, 2);
+    document.getElementById('quarantineList').innerHTML = (d.quarantined||[]).map(q => `<div class="row"><b style="color:#fda4af">${esc(q)}</b><span>BLOCKED</span></div>`).join('') || 'No quarantined domains.';
+    document.getElementById('alertsList').innerHTML = (d.alerts||[]).map(a => `<div class="row"><div><span class="badge b-RED">${esc(a.severity)}</span><b>${esc(a.source)}</b> — ${esc(a.summary)}</div><span>${esc(a.status)}</span></div>`).join('') || 'No threats detected.';
+    document.getElementById('soarList').innerHTML = (d.playbooks||[]).map(p => `<div class="row"><div><b>${esc(p.name)}</b> <span style="color:var(--muted)">(${p.runs})</span></div><button class="btn" onclick="runPlaybook('${esc(p.id)}')">Run</button></div>`).join('');
+    document.getElementById('fleetList').innerHTML = (d.fleet||[]).map(n => `<div class="row"><div><span class="badge b-GREEN">${esc(n.status)}</span><b>${esc(n.hostname)}</b> (${esc(n.os)})</div><span>${esc(n.simd_backend)} • ${n.rss_mb} MB</span></div>`).join('');
+    document.getElementById('auditList').innerHTML = (d.audit||[]).map(a => `<div class="row"><div><span style="color:#38bdf8">[${esc(a.tier)}]</span> <b>${esc(a.action)}</b> ${esc(a.detail)}</div><code style="color:#6f85a8">${esc(a.chain_hash.slice(0,14))}</code></div>`).join('');
+
+    if(!cortexFrozen){
+      cortexLogs = (d.audit||[]).slice(0,25).reverse().map(a =>
+        `<span style="color:#38bdf8">[${esc(a.tier)}]</span> <b style="color:#fde68a">${esc(a.action)}</b> ${esc(a.detail)}`
+      );
+      renderCortex();
+    }
+  }catch(e){}
+}
+
+function toggleOnionModal(){
+  const m = document.getElementById('onionModal');
+  const show = m.style.display === 'none';
+  m.style.display = show ? 'grid' : 'none';
+  if(show) pollOnion();
+}
+async function pollOnion(){
+  try{
+    const d = await (await fetch('/api/onion/status')).json();
+    if(!d.ok) return;
+    const o = d.onion;
+    const vp = document.getElementById('vpnPill');
+    vp.textContent = o.enabled
+      ? `● ONION: ${o.mode} (${o.socks_reachable ? '9050 LIVE' : 'STANDBY'})`
+      : '● ONION / VPN: OFF';
+    vp.style.color = o.enabled ? '#d8b4fe' : '#94a3b8';
+    vp.style.borderColor = o.enabled ? '#a855f7' : '#2a3a5c';
+    document.getElementById('onionStatusTxt').textContent =
+      `Mode: ${o.mode} • SOCKS5 127.0.0.1:${o.socks_port} (${o.socks_reachable ? 'REACHABLE' : 'NOT RUNNING'}) • Rotations: ${o.rotations}`;
+    document.getElementById('onionHops').innerHTML = (o.circuit_hops||[]).map((h,i) => `<div>${i+1}. ${esc(h)}</div>`).join('');
+  }catch(e){}
+}
+async function toggleOnion(enable, mode){
+  const o = document.getElementById('onionOut'); o.style.display='block'; o.textContent='Updating Onion Router...';
+  const d = await (await fetch('/api/onion/toggle',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({enable,mode})})).json();
+  o.textContent = JSON.stringify(d, null, 2);
+  pollOnion(); refreshStatus();
+}
+async function rotateOnion(){
+  const o = document.getElementById('onionOut'); o.style.display='block';
+  const d = await (await fetch('/api/onion/newnym',{method:'POST'})).json();
+  o.textContent = JSON.stringify(d, null, 2);
+  pollOnion(); refreshStatus();
+}
+// Support direct .desktop launcher hashes (#fm, #forge, #glass)
+const initHash = location.hash.replace('#','');
+if(initHash){ const b = document.querySelector(`.tbtn[data-t="${initHash}"]`); if(b) b.click(); }
+loadSampleRecipe(); fmLoad('L','~'); fmLoad('R','/storage/emulated/0'); pollWire(); pollOnion(); refreshStatus();
+setInterval(pollWire, 2000); setInterval(refreshStatus, 4000);
+</script>
+</body>
+</html>
